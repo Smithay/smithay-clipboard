@@ -293,8 +293,8 @@ impl SeatHandler for State {
             Capability::Keyboard => {
                 seat_state.keyboard = Some(seat.get_keyboard(qh, seat.id()));
 
-                // Selection sources are tied to the keyboard, so add/remove decives
-                // when we gain/loss capability.
+                // Selection devices are created with the first keyboard and then kept
+                // until the seat goes away; see `remove_capability`.
 
                 if seat_state.data_device.is_none() && self.data_device_manager_state.is_some() {
                     seat_state.data_device = self
@@ -329,9 +329,13 @@ impl SeatHandler for State {
         let seat_state = self.seats.get_mut(&seat.id()).unwrap();
         match capability {
             Capability::Keyboard => {
-                seat_state.data_device = None;
-                seat_state.primary_device = None;
-
+                // Keep the data device and the primary selection device. The
+                // compositor may already have sent them a `data_offer`; libwayland
+                // drops events for destroyed objects without registering the new id
+                // they carry, so the next object the compositor creates gets an id
+                // the client rejects as invalid and the whole connection dies.
+                // Keyboards come and go (Bluetooth sleep, KVM switches, virtual
+                // keyboards), the devices stay valid without one.
                 if let Some(keyboard) = seat_state.keyboard.take() {
                     if keyboard.version() >= 3 {
                         keyboard.release()

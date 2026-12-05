@@ -1,5 +1,10 @@
 # Change Log
 
+## Unreleased
+
+- Keep the data device and the primary selection device when the keyboard
+  capability goes away, instead of recreating them with each keyboard
+
 ## 0.7.3
 
 - Update SCTK to 0.20

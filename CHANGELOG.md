@@ -1,5 +1,10 @@
 # Change Log
 
+## Unreleased
+
+- Add `UriDrops` to receive `text/uri-list` drops on the clipboard's own `wl_data_device`
+- Keep the data device on pointer-only seats and when the keyboard goes away
+
 ## 0.7.3
 
 - Update SCTK to 0.20

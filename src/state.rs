@@ -6,7 +6,7 @@ use std::os::unix::io::{AsRawFd, RawFd};
 use std::rc::Rc;
 use std::sync::mpsc::Sender;
 
-use sctk::data_device_manager::data_device::{DataDevice, DataDeviceHandler};
+use sctk::data_device_manager::data_device::DataDevice;
 use sctk::data_device_manager::data_offer::{DataOfferError, DataOfferHandler, DragOffer};
 use sctk::data_device_manager::data_source::{CopyPasteSource, DataSourceHandler};
 use sctk::data_device_manager::{DataDeviceManagerState, WritePipe};
@@ -23,13 +23,11 @@ use sctk::{
 
 use sctk::reexports::calloop::{LoopHandle, PostAction};
 use sctk::reexports::client::globals::GlobalList;
-use sctk::reexports::client::protocol::wl_data_device::WlDataDevice;
 use sctk::reexports::client::protocol::wl_data_device_manager::DndAction;
 use sctk::reexports::client::protocol::wl_data_source::WlDataSource;
 use sctk::reexports::client::protocol::wl_keyboard::WlKeyboard;
 use sctk::reexports::client::protocol::wl_pointer::WlPointer;
 use sctk::reexports::client::protocol::wl_seat::WlSeat;
-use sctk::reexports::client::protocol::wl_surface::WlSurface;
 use sctk::reexports::client::{Connection, Dispatch, Proxy, QueueHandle};
 use sctk::reexports::protocols::wp::primary_selection::zv1::client::{
     zwp_primary_selection_device_v1::ZwpPrimarySelectionDeviceV1,
@@ -44,6 +42,7 @@ pub struct State {
     pub data_device_manager_state: Option<DataDeviceManagerState>,
     pub reply_tx: Sender<Result<String>>,
     pub exit: bool,
+    pub(crate) transfer: Option<crate::drops::Transfer>,
 
     registry_state: RegistryState,
     seat_state: SeatState,
@@ -52,7 +51,7 @@ pub struct State {
     /// The latest seat which got an event.
     latest_seat: Option<ObjectId>,
 
-    loop_handle: LoopHandle<'static, Self>,
+    pub(crate) loop_handle: LoopHandle<'static, Self>,
     queue_handle: QueueHandle<Self>,
 
     primary_sources: Vec<PrimarySelectionSource>,
@@ -100,6 +99,7 @@ impl State {
             latest_seat: None,
             loop_handle,
             exit: false,
+            transfer: None,
             seat_state,
             reply_tx,
             seats,
@@ -289,19 +289,16 @@ impl SeatHandler for State {
     ) {
         let seat_state = self.seats.get_mut(&seat.id()).unwrap();
 
+        // A pointer-only seat can still receive file drops.
+        if seat_state.data_device.is_none() {
+            seat_state.data_device = self
+                .data_device_manager_state
+                .as_ref()
+                .map(|mgr| mgr.get_data_device(qh, &seat));
+        }
         match capability {
             Capability::Keyboard => {
                 seat_state.keyboard = Some(seat.get_keyboard(qh, seat.id()));
-
-                // Selection sources are tied to the keyboard, so add/remove decives
-                // when we gain/loss capability.
-
-                if seat_state.data_device.is_none() && self.data_device_manager_state.is_some() {
-                    seat_state.data_device = self
-                        .data_device_manager_state
-                        .as_ref()
-                        .map(|mgr| mgr.get_data_device(qh, &seat));
-                }
 
                 if seat_state.primary_device.is_none()
                     && self.primary_selection_manager_state.is_some()
@@ -329,7 +326,6 @@ impl SeatHandler for State {
         let seat_state = self.seats.get_mut(&seat.id()).unwrap();
         match capability {
             Capability::Keyboard => {
-                seat_state.data_device = None;
                 seat_state.primary_device = None;
 
                 if let Some(keyboard) = seat_state.keyboard.take() {
@@ -386,28 +382,6 @@ impl PointerHandler for State {
             self.latest_seat = Some(seat_id);
         }
     }
-}
-
-impl DataDeviceHandler for State {
-    fn enter(
-        &mut self,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-        _: &WlDataDevice,
-        _: f64,
-        _: f64,
-        _: &WlSurface,
-    ) {
-    }
-
-    fn leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {}
-
-    fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice, _: f64, _: f64) {}
-
-    fn drop_performed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {}
-
-    // The selection is finished and ready to be used.
-    fn selection(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlDataDevice) {}
 }
 
 impl DataSourceHandler for State {
@@ -577,7 +551,7 @@ impl Drop for ClipboardSeatState {
     }
 }
 
-fn set_non_blocking(raw_fd: RawFd) -> std::io::Result<()> {
+pub(crate) fn set_non_blocking(raw_fd: RawFd) -> std::io::Result<()> {
     let flags = unsafe { libc::fcntl(raw_fd, libc::F_GETFL) };
 
     if flags < 0 {

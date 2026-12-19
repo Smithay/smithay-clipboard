@@ -12,6 +12,8 @@ use sctk::reexports::calloop::channel::{self, Sender};
 use sctk::reexports::client::Connection;
 use sctk::reexports::client::backend::Backend;
 
+mod drops;
+pub use drops::UriDrops;
 mod mime;
 mod state;
 mod worker;

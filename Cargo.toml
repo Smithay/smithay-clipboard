@@ -11,6 +11,7 @@ keywords = ["clipboard", "wayland"]
 rust-version = "1.85.0"
 
 [dependencies]
+raw-window-handle = "0.6"
 libc = "0.2.149"
 sctk = { package = "smithay-client-toolkit", version = "0.20.0", default-features = false, features = ["calloop"] }
 wayland-backend = { version = "0.3.5", default-features = false, features = ["client_system"] }

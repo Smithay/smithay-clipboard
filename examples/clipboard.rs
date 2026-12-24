@@ -2,7 +2,7 @@
 // application. For more details on what is going on, consult the
 // `smithay-client-toolkit` examples.
 
-use sctk::compositor::{CompositorHandler, CompositorState};
+use sctk::compositor::{CompositorHandler, CompositorState, FrameCallbackData};
 use sctk::output::{OutputHandler, OutputState};
 use sctk::reexports::calloop::{EventLoop, LoopHandle};
 use sctk::reexports::calloop_wayland_source::WaylandSource;
@@ -17,10 +17,7 @@ use sctk::shell::xdg::XdgShell;
 use sctk::shell::xdg::window::{Window, WindowConfigure, WindowDecorations, WindowHandler};
 use sctk::shm::slot::{Buffer, SlotPool};
 use sctk::shm::{Shm, ShmHandler};
-use sctk::{
-    delegate_compositor, delegate_keyboard, delegate_output, delegate_registry, delegate_seat,
-    delegate_shm, delegate_xdg_shell, delegate_xdg_window, registry_handlers,
-};
+use sctk::{delegate_dispatch2, delegate_registry, registry_handlers};
 use smithay_clipboard::Clipboard;
 
 const MIN_DIM_SIZE: usize = 256;
@@ -405,7 +402,7 @@ impl SimpleWindow {
         self.window.wl_surface().damage_buffer(0, 0, self.width as i32, self.height as i32);
 
         // Request our next frame
-        self.window.wl_surface().frame(qh, self.window.wl_surface().clone());
+        self.window.wl_surface().frame(qh, FrameCallbackData(self.window.wl_surface().clone()));
 
         // Attach and commit to present.
         buffer.attach_to(self.window.wl_surface()).expect("buffer attach");
@@ -413,15 +410,7 @@ impl SimpleWindow {
     }
 }
 
-delegate_compositor!(SimpleWindow);
-delegate_output!(SimpleWindow);
-delegate_shm!(SimpleWindow);
-
-delegate_seat!(SimpleWindow);
-delegate_keyboard!(SimpleWindow);
-
-delegate_xdg_shell!(SimpleWindow);
-delegate_xdg_window!(SimpleWindow);
+delegate_dispatch2!(SimpleWindow);
 
 delegate_registry!(SimpleWindow);
 

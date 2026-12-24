@@ -16,10 +16,7 @@ use sctk::primary_selection::selection::{PrimarySelectionSource, PrimarySelectio
 use sctk::registry::{ProvidesRegistryState, RegistryState};
 use sctk::seat::pointer::{PointerData, PointerEvent, PointerEventKind, PointerHandler};
 use sctk::seat::{Capability, SeatHandler, SeatState};
-use sctk::{
-    delegate_data_device, delegate_pointer, delegate_primary_selection, delegate_registry,
-    delegate_seat, registry_handlers,
-};
+use sctk::{delegate_dispatch2, delegate_registry, registry_handlers};
 
 use sctk::reexports::calloop::{LoopHandle, PostAction};
 use sctk::reexports::client::globals::GlobalList;
@@ -362,7 +359,7 @@ impl PointerHandler for State {
         pointer: &WlPointer,
         events: &[PointerEvent],
     ) {
-        let seat = pointer.data::<PointerData>().unwrap().seat();
+        let seat = pointer.data::<PointerData<()>>().unwrap().seat();
         let seat_id = seat.id();
         let seat_state = match self.seats.get_mut(&seat_id) {
             Some(seat_state) => seat_state,
@@ -535,10 +532,7 @@ impl Dispatch<WlKeyboard, ObjectId, State> for State {
     }
 }
 
-delegate_seat!(State);
-delegate_pointer!(State);
-delegate_data_device!(State);
-delegate_primary_selection!(State);
+delegate_dispatch2!(State);
 delegate_registry!(State);
 
 #[derive(Debug, Clone, Copy)]

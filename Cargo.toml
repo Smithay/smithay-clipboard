@@ -12,11 +12,11 @@ rust-version = "1.85.0"
 
 [dependencies]
 libc = "0.2.149"
-sctk = { package = "smithay-client-toolkit", version = "0.20.0", default-features = false, features = ["calloop"] }
+sctk = { package = "smithay-client-toolkit", version = "0.21", default-features = false, features = ["calloop"] }
 wayland-backend = { version = "0.3.5", default-features = false, features = ["client_system"] }
 
 [dev-dependencies]
-sctk = { package = "smithay-client-toolkit", version = "0.20.0", default-features = false, features = ["calloop", "xkbcommon"] }
+sctk = { package = "smithay-client-toolkit", version = "0.21", default-features = false, features = ["calloop", "xkbcommon"] }
 
 [features]
 default = ["dlopen"]
